@@ -1,7 +1,8 @@
 --[[
-    loadstring dumper by 0x1ez (ollie rebuild v6)
-    Captures everything into a SINGLE file: dump.txt
-    No folders, no cap_ files. Just one append-only log.
+    loadstring dumper by @0x1ez on discord (ollie rebuild v7)
+    - single file: dump.txt
+    - hard reset button to clear memory and force a new write
+    - no-cache on fetch
 --]]
 
 local HttpService = game:GetService("HttpService")
@@ -123,11 +124,11 @@ btnHolder.ZIndex = 1
 btnHolder.Parent = main
 local btnLayout = Instance.new("UIListLayout")
 btnLayout.FillDirection = Enum.FillDirection.Horizontal
-btnLayout.Padding = UDim.new(0, 8)
+btnLayout.Padding = UDim.new(0, 6)
 btnLayout.Parent = btnHolder
 
 local btnHook = Instance.new("TextButton")
-btnHook.Size = UDim2.new(0.5, -4, 1, 0)
+btnHook.Size = UDim2.new(0.4, -4, 1, 0)
 btnHook.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
 btnHook.TextColor3 = Color3.fromRGB(170, 150, 255)
 btnHook.Text = "hook"
@@ -142,10 +143,10 @@ btnHookCorner.CornerRadius = UDim.new(0, 5)
 btnHookCorner.Parent = btnHook
 
 local btnStop = Instance.new("TextButton")
-btnStop.Size = UDim2.new(0.5, -4, 1, 0)
+btnStop.Size = UDim2.new(0.4, -4, 1, 0)
 btnStop.BackgroundColor3 = Color3.fromRGB(34, 20, 24)
 btnStop.TextColor3 = Color3.fromRGB(255, 130, 130)
-btnStop.Text = "stop & save"
+btnStop.Text = "stop"
 btnStop.Font = Enum.Font.GothamMedium
 btnStop.TextSize = 12
 btnStop.BorderSizePixel = 1
@@ -155,6 +156,21 @@ btnStop.Parent = btnHolder
 local btnStopCorner = Instance.new("UICorner")
 btnStopCorner.CornerRadius = UDim.new(0, 5)
 btnStopCorner.Parent = btnStop
+
+local btnReset = Instance.new("TextButton")
+btnReset.Size = UDim2.new(0.2, -4, 1, 0)
+btnReset.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+btnReset.TextColor3 = Color3.fromRGB(255, 200, 100)
+btnReset.Text = "reset"
+btnReset.Font = Enum.Font.GothamMedium
+btnReset.TextSize = 11
+btnReset.BorderSizePixel = 1
+btnReset.BorderColor3 = Color3.fromRGB(60, 60, 70)
+btnReset.ZIndex = 1
+btnReset.Parent = btnHolder
+local btnResetCorner = Instance.new("UICorner")
+btnResetCorner.CornerRadius = UDim.new(0, 5)
+btnResetCorner.Parent = btnReset
 
 local sep = Instance.new("Frame")
 sep.Size = UDim2.new(1, 0, 0, 1)
@@ -195,14 +211,12 @@ local isfileFn = isfile or (syn and syn.is_file)
 local delfileFn = delfile or (syn and syn.delete_file)
 
 local TARGET_FILE = "dump.txt"
-
-print("[dumper] writefile:", writefileFn ~= nil, "| readfile:", readfileFn ~= nil)
-
 local captureCount = 0
 local totalSize = 0
+local MEMORY_CACHE = "" -- local cache to prevent read glitches
 
 local function updateFooter()
-    if captureCount == 0 and totalSize == 0 then
+    if totalSize == 0 then
         footer.Text = "no captures"
     else
         local kb = string.format("%.1f", totalSize / 1024)
@@ -210,42 +224,46 @@ local function updateFooter()
     end
 end
 
-clr.MouseButton1Click:Connect(function()
-    if delfileFn then
-        pcall(delfileFn, TARGET_FILE)
-    end
+local function doClear()
+    if delfileFn then pcall(delfileFn, TARGET_FILE) end
+    MEMORY_CACHE = ""
     captureCount = 0
     totalSize = 0
     updateFooter()
-    print("[dumper] cleared", TARGET_FILE)
+    print("[dumper] file cleared from disk and cache.")
+end
+
+clr.MouseButton1Click:Connect(doClear)
+
+btnReset.MouseButton1Click:Connect(function()
+    doClear()
+    -- Reset UI state
+    box.Text = ""
+    if activeThread then
+        pcall(task.cancel, activeThread)
+        activeThread = nil
+    end
+    ARMED = false
+    btnHook.Text = "hook"
+    btnHook.TextColor3 = Color3.fromRGB(170, 150, 255)
+    print("[dumper] FULL RESET complete. Ready for new URL.")
 end)
 
 local function saveCapture(url, body, via)
-    if not writefileFn then
-        print("[dumper] FAIL: writefile is nil")
-        return
-    end
+    if not writefileFn then return end
     
     local header = string.format("\n\n--- CAPTURE [%s] via %s ---\nURL: %s\n\n", os.date(), tostring(via), url)
     local content = header .. (body or "")
     
-    -- check if file exists to decide append or write
-    local existing = ""
-    if readfileFn then
-        local ok, data = pcall(readfileFn, TARGET_FILE)
-        if ok and type(data) == "string" then
-            existing = data
-        end
-    end
+    -- use local memory cache to avoid reading stale disk data
+    MEMORY_CACHE = MEMORY_CACHE .. content
+    totalSize = #MEMORY_CACHE
+    captureCount = captureCount + 1
     
-    local newContent = existing .. content
-    local ok, err = pcall(writefileFn, TARGET_FILE, newContent)
-    
+    local ok, err = pcall(writefileFn, TARGET_FILE, MEMORY_CACHE)
     if ok then
-        captureCount = captureCount + 1
-        totalSize = #newContent
         updateFooter()
-        print("[dumper] SAVED to", TARGET_FILE, "(total " .. #newContent .. " bytes)")
+        print("[dumper] SAVED to", TARGET_FILE, "(total " .. totalSize .. " bytes)")
     else
         print("[dumper] FAILED writefile:", tostring(err))
     end
@@ -258,6 +276,7 @@ local ORIGINAL_REQUEST = (syn and syn.request) or request or http_request or (ht
 local ORIGINAL_LOADSTRING = loadstring
 
 local ARMED = false
+local activeThread = nil
 
 local function HookedHttpGet(url, ...)
     local ok, res = pcall(ORIGINAL_HTTPGET, game, url, ...)
@@ -302,8 +321,6 @@ pcall(function() rawset(getgenv(), "loadstring", HookedLoadstring) end)
 print("[dumper] hooks installed")
 
 -- ============ execution ============
-local activeThread = nil
-
 local function runScript(url, body)
     if not body or body == "" then return end
     ARMED = true
@@ -340,7 +357,10 @@ local function doDump(rawInput)
     end
     print("[dumper] fetching:", url)
 
-    local ok, res = pcall(function() return game.HttpGet(url, true) end)
+    -- added cache-buster to force a fresh fetch
+    local fetchUrl = url .. (url:find("?") and "&" or "?") .. "cb=" .. tostring(math.random(100000, 999999))
+    
+    local ok, res = pcall(function() return game.HttpGet(fetchUrl, true) end)
     if not ok or type(res) ~= "string" or #res == 0 then
         print("[dumper] fetch failed:", res)
         btnHook.Text = "fetch failed"
@@ -368,16 +388,16 @@ btnStop.MouseButton1Click:Connect(function()
     btnHook.Text = "hook"
     btnHook.TextColor3 = Color3.fromRGB(170, 150, 255)
     updateFooter()
-    print("[dumper] stopped and saved to", TARGET_FILE)
+    print("[dumper] stopped.")
 end)
 
--- Init footer size from existing file if present
+-- Load existing if any
 if readfileFn and isfileFn and isfileFn(TARGET_FILE) then
     local ok, data = pcall(readfileFn, TARGET_FILE)
     if ok and type(data) == "string" then
+        MEMORY_CACHE = data
         totalSize = #data
         captureCount = 1
-        updateFooter()
     end
 end
 updateFooter()
