@@ -1,0 +1,383 @@
+--[[
+    loadstring dumper by 2zvh (ollie rebuild v6)
+    Captures everything into a SINGLE file: dump.txt
+    No folders, no cap_ files. Just one append-only log.
+--]]
+
+local HttpService = game:GetService("HttpService")
+
+-- ============ UI ============
+local old = nil
+pcall(function()
+    for _, g in ipairs(game:GetService("CoreGui"):GetChildren()) do
+        if g.Name == "DumperUI" then old = g end
+    end
+end)
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "DumperUI"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999
+gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 360, 0, 160)
+main.Position = UDim2.new(0.5, -180, 0.5, -80)
+main.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+main.ClipsDescendants = true
+main.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = main
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(45, 45, 55)
+stroke.Thickness = 1
+stroke.Parent = main
+
+local shadow = Instance.new("ImageLabel")
+shadow.Size = UDim2.new(1, 20, 1, 20)
+shadow.Position = UDim2.new(0, -10, 0, -10)
+shadow.BackgroundTransparency = 1
+shadow.Image = "rbxassetid://1316045217"
+shadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+shadow.ImageTransparency = 0.6
+shadow.ScaleType = Enum.ScaleType.Slice
+shadow.SliceCenter = Rect.new(10, 10, 118, 118)
+shadow.ZIndex = 0
+shadow.Parent = main
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -40, 0, 28)
+title.Position = UDim2.new(0, 14, 0, 6)
+title.BackgroundTransparency = 1
+title.Text = "loadstring dumper by 2zvh"
+title.TextColor3 = Color3.fromRGB(230, 230, 240)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Font = Enum.Font.GothamMedium
+title.TextSize = 13
+title.ZIndex = 1
+title.Parent = main
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.new(0, 12, 0, 12)
+close.Position = UDim2.new(1, -24, 0, 14)
+close.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
+close.Text = ""
+close.BorderSizePixel = 0
+close.ZIndex = 1
+close.Parent = main
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(1, 0)
+closeCorner.Parent = close
+close.MouseButton1Click:Connect(function() gui:Destroy() end)
+
+local lbl = Instance.new("TextLabel")
+lbl.Size = UDim2.new(1, -28, 0, 16)
+lbl.Position = UDim2.new(0, 14, 0, 34)
+lbl.BackgroundTransparency = 1
+lbl.Text = "target url"
+lbl.TextColor3 = Color3.fromRGB(100, 100, 115)
+lbl.TextXAlignment = Enum.TextXAlignment.Left
+lbl.Font = Enum.Font.Gotham
+lbl.TextSize = 11
+lbl.ZIndex = 1
+lbl.Parent = main
+
+local box = Instance.new("TextBox")
+box.Size = UDim2.new(1, -28, 0, 32)
+box.Position = UDim2.new(0, 14, 0, 50)
+box.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
+box.TextColor3 = Color3.fromRGB(210, 210, 220)
+box.PlaceholderText = "https://..."
+box.PlaceholderColor3 = Color3.fromRGB(80, 80, 90)
+box.Text = ""
+box.Font = Enum.Font.Gotham
+box.TextSize = 12
+box.TextXAlignment = Enum.TextXAlignment.Left
+box.ClearTextOnFocus = false
+box.BorderSizePixel = 1
+box.BorderColor3 = Color3.fromRGB(40, 40, 50)
+box.ZIndex = 1
+box.Parent = main
+local boxCorner = Instance.new("UICorner")
+boxCorner.CornerRadius = UDim.new(0, 5)
+boxCorner.Parent = box
+local boxPad = Instance.new("UIPadding")
+boxPad.PaddingLeft = UDim.new(0, 10)
+boxPad.PaddingRight = UDim.new(0, 10)
+boxPad.Parent = box
+
+local btnHolder = Instance.new("Frame")
+btnHolder.Size = UDim2.new(1, -28, 0, 28)
+btnHolder.Position = UDim2.new(0, 14, 0, 88)
+btnHolder.BackgroundTransparency = 1
+btnHolder.ZIndex = 1
+btnHolder.Parent = main
+local btnLayout = Instance.new("UIListLayout")
+btnLayout.FillDirection = Enum.FillDirection.Horizontal
+btnLayout.Padding = UDim.new(0, 8)
+btnLayout.Parent = btnHolder
+
+local btnHook = Instance.new("TextButton")
+btnHook.Size = UDim2.new(0.5, -4, 1, 0)
+btnHook.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+btnHook.TextColor3 = Color3.fromRGB(170, 150, 255)
+btnHook.Text = "hook"
+btnHook.Font = Enum.Font.GothamMedium
+btnHook.TextSize = 12
+btnHook.BorderSizePixel = 1
+btnHook.BorderColor3 = Color3.fromRGB(50, 50, 65)
+btnHook.ZIndex = 1
+btnHook.Parent = btnHolder
+local btnHookCorner = Instance.new("UICorner")
+btnHookCorner.CornerRadius = UDim.new(0, 5)
+btnHookCorner.Parent = btnHook
+
+local btnStop = Instance.new("TextButton")
+btnStop.Size = UDim2.new(0.5, -4, 1, 0)
+btnStop.BackgroundColor3 = Color3.fromRGB(34, 20, 24)
+btnStop.TextColor3 = Color3.fromRGB(255, 130, 130)
+btnStop.Text = "stop & save"
+btnStop.Font = Enum.Font.GothamMedium
+btnStop.TextSize = 12
+btnStop.BorderSizePixel = 1
+btnStop.BorderColor3 = Color3.fromRGB(60, 35, 40)
+btnStop.ZIndex = 1
+btnStop.Parent = btnHolder
+local btnStopCorner = Instance.new("UICorner")
+btnStopCorner.CornerRadius = UDim.new(0, 5)
+btnStopCorner.Parent = btnStop
+
+local sep = Instance.new("Frame")
+sep.Size = UDim2.new(1, 0, 0, 1)
+sep.Position = UDim2.new(0, 0, 1, -26)
+sep.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+sep.BorderSizePixel = 0
+sep.ZIndex = 1
+sep.Parent = main
+
+local footer = Instance.new("TextLabel")
+footer.Size = UDim2.new(1, -60, 0, 26)
+footer.Position = UDim2.new(0, 14, 1, -26)
+footer.BackgroundTransparency = 1
+footer.Text = "no captures"
+footer.TextColor3 = Color3.fromRGB(200, 180, 100)
+footer.TextXAlignment = Enum.TextXAlignment.Left
+footer.Font = Enum.Font.Gotham
+footer.TextSize = 11
+footer.ZIndex = 1
+footer.Parent = main
+
+local clr = Instance.new("TextButton")
+clr.Size = UDim2.new(0, 40, 0, 26)
+clr.Position = UDim2.new(1, -54, 1, -26)
+clr.BackgroundTransparency = 1
+clr.Text = "clear"
+clr.TextColor3 = Color3.fromRGB(200, 100, 100)
+clr.TextXAlignment = Enum.TextXAlignment.Right
+clr.Font = Enum.Font.Gotham
+clr.TextSize = 11
+clr.ZIndex = 1
+clr.Parent = main
+
+-- ============ helpers ============
+local writefileFn = writefile or (syn and syn.write_file) or (http and http.writefile)
+local readfileFn = readfile or (syn and syn.read_file) or (http and http.readfile)
+local isfileFn = isfile or (syn and syn.is_file)
+local delfileFn = delfile or (syn and syn.delete_file)
+
+local TARGET_FILE = "dump.txt"
+
+print("[dumper] writefile:", writefileFn ~= nil, "| readfile:", readfileFn ~= nil)
+
+local captureCount = 0
+local totalSize = 0
+
+local function updateFooter()
+    if captureCount == 0 and totalSize == 0 then
+        footer.Text = "no captures"
+    else
+        local kb = string.format("%.1f", totalSize / 1024)
+        footer.Text = TARGET_FILE .. " \u{2022} " .. kb .. "kb"
+    end
+end
+
+clr.MouseButton1Click:Connect(function()
+    if delfileFn then
+        pcall(delfileFn, TARGET_FILE)
+    end
+    captureCount = 0
+    totalSize = 0
+    updateFooter()
+    print("[dumper] cleared", TARGET_FILE)
+end)
+
+local function saveCapture(url, body, via)
+    if not writefileFn then
+        print("[dumper] FAIL: writefile is nil")
+        return
+    end
+    
+    local header = string.format("\n\n--- CAPTURE [%s] via %s ---\nURL: %s\n\n", os.date(), tostring(via), url)
+    local content = header .. (body or "")
+    
+    -- check if file exists to decide append or write
+    local existing = ""
+    if readfileFn then
+        local ok, data = pcall(readfileFn, TARGET_FILE)
+        if ok and type(data) == "string" then
+            existing = data
+        end
+    end
+    
+    local newContent = existing .. content
+    local ok, err = pcall(writefileFn, TARGET_FILE, newContent)
+    
+    if ok then
+        captureCount = captureCount + 1
+        totalSize = #newContent
+        updateFooter()
+        print("[dumper] SAVED to", TARGET_FILE, "(total " .. #newContent .. " bytes)")
+    else
+        print("[dumper] FAILED writefile:", tostring(err))
+    end
+end
+
+-- ============ hooks ============
+local ORIGINAL_HTTPGET = game.HttpGet
+local ORIGINAL_HTTPGETASYNC = game.HttpGetAsync
+local ORIGINAL_REQUEST = (syn and syn.request) or request or http_request or (http and http.request)
+local ORIGINAL_LOADSTRING = loadstring
+
+local ARMED = false
+
+local function HookedHttpGet(url, ...)
+    local ok, res = pcall(ORIGINAL_HTTPGET, game, url, ...)
+    print("[dumper] HttpGet", url, "ok:", ok, "len:", ok and #res or 0)
+    if ARMED and ok and type(res) == "string" then saveCapture(tostring(url), res, "HttpGet") end
+    if not ok then error(res, 0) end
+    return res
+end
+
+local function HookedHttpGetAsync(url, ...)
+    local ok, res = pcall(ORIGINAL_HTTPGETASYNC, game, url, ...)
+    print("[dumper] HttpGetAsync", url, "ok:", ok)
+    if ARMED and ok and type(res) == "string" then saveCapture(tostring(url), res, "HttpGetAsync") end
+    if not ok then error(res, 0) end
+    return res
+end
+
+local function HookedRequest(req)
+    local ok, res = pcall(ORIGINAL_REQUEST, req)
+    print("[dumper] request", req and req.Url, "ok:", ok)
+    if ARMED and ok and type(res) == "table" then
+        local body = res.Body or res.body or ""
+        local url = (type(req) == "table" and req.Url) or "?"
+        if #body > 0 then saveCapture(tostring(url), body, "request") end
+    end
+    if not ok then error(res, 0) end
+    return res
+end
+
+local function HookedLoadstring(src, chunkname, ...)
+    if ARMED and type(src) == "string" then saveCapture("inline:" .. tostring(chunkname), src, "loadstring") end
+    return ORIGINAL_LOADSTRING(src, chunkname, ...)
+end
+
+pcall(function() rawset(game, "HttpGet", HookedHttpGet) end)
+pcall(function() rawset(game, "HttpGetAsync", HookedHttpGetAsync) end)
+if syn then pcall(function() syn.request = HookedRequest end) end
+if http then pcall(function() http.request = HookedRequest end) end
+pcall(function() rawset(getgenv(), "request", HookedRequest) end)
+pcall(function() rawset(getgenv(), "loadstring", HookedLoadstring) end)
+
+print("[dumper] hooks installed")
+
+-- ============ execution ============
+local activeThread = nil
+
+local function runScript(url, body)
+    if not body or body == "" then return end
+    ARMED = true
+    btnHook.Text = "running..."
+    btnHook.TextColor3 = Color3.fromRGB(150, 150, 150)
+
+    local chunk, err = ORIGINAL_LOADSTRING(body, "=" .. url)
+    if not chunk then
+        print("[dumper] load failed:", err)
+        ARMED = false
+        btnHook.Text = "hook"
+        btnHook.TextColor3 = Color3.fromRGB(170, 150, 255)
+        return
+    end
+
+    activeThread = task.spawn(function()
+        local ok, runErr = pcall(chunk)
+        if not ok then print("[dumper] script error:", runErr) end
+        if activeThread then
+            ARMED = false
+            btnHook.Text = "hook"
+            btnHook.TextColor3 = Color3.fromRGB(170, 150, 255)
+            activeThread = nil
+        end
+    end)
+end
+
+local function doDump(rawInput)
+    if not rawInput or rawInput == "" then return end
+    local url = rawInput
+    if not url:match("^https?://") then
+        local u = url:match('HttpGet%s*%(%s*["\']([^"\']+)["\']') or url:match("(https?://[%w%._%-/%?&=:#]+)")
+        if u then url = u end
+    end
+    print("[dumper] fetching:", url)
+
+    local ok, res = pcall(function() return game.HttpGet(url, true) end)
+    if not ok or type(res) ~= "string" or #res == 0 then
+        print("[dumper] fetch failed:", res)
+        btnHook.Text = "fetch failed"
+        task.wait(1)
+        btnHook.Text = "hook"
+        return
+    end
+
+    print("[dumper] fetch ok, size:", #res)
+    saveCapture(url, res, "initial")
+    runScript(url, res)
+end
+
+btnHook.MouseButton1Click:Connect(function()
+    if activeThread then return end
+    doDump(box.Text)
+end)
+
+btnStop.MouseButton1Click:Connect(function()
+    if activeThread then
+        pcall(task.cancel, activeThread)
+        activeThread = nil
+    end
+    ARMED = false
+    btnHook.Text = "hook"
+    btnHook.TextColor3 = Color3.fromRGB(170, 150, 255)
+    updateFooter()
+    print("[dumper] stopped and saved to", TARGET_FILE)
+end)
+
+-- Init footer size from existing file if present
+if readfileFn and isfileFn and isfileFn(TARGET_FILE) then
+    local ok, data = pcall(readfileFn, TARGET_FILE)
+    if ok and type(data) == "string" then
+        totalSize = #data
+        captureCount = 1
+        updateFooter()
+    end
+end
+updateFooter()
