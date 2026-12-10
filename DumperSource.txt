@@ -1,5 +1,5 @@
 --[[
-    loadstring dumper by 2zvh (ollie rebuild v6)
+    loadstring dumper by 0x1ez (ollie rebuild v6)
     Captures everything into a SINGLE file: dump.txt
     No folders, no cap_ files. Just one append-only log.
 --]]
@@ -58,7 +58,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -40, 0, 28)
 title.Position = UDim2.new(0, 14, 0, 6)
 title.BackgroundTransparency = 1
-title.Text = "loadstring dumper by 2zvh"
+title.Text = "loadstring dumper by @0x1ez"
 title.TextColor3 = Color3.fromRGB(230, 230, 240)
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.GothamMedium
